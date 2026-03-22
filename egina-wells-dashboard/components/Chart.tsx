@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
+import { trackClientError } from "@/lib/telemetry";
 import styles from "./Chart.module.css";
 
 interface ChartProps {
@@ -25,50 +26,58 @@ export interface WellMetrics {
 
 const Chart: React.FC<ChartProps> = ({ title, dataKey, wellId }) => {
   const [data, setData] = useState<{ date: string; value: number }[]>([]);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchData = async () => {
+      setError(null);
+
       try {
-        console.log(`Fetching data for wellId: ${wellId} and dataKey: ${dataKey}`);
-  
         const response = await fetch(`/api/well-metrics?wellId=${wellId}`);
+        if (!response.ok) {
+          throw new Error("Failed to fetch chart data");
+        }
+
         const result: WellMetrics[] = await response.json();
-  
-        console.log("API Response:", result); // ✅ Debugging API response
-  
+
         if (!Array.isArray(result) || result.length === 0) {
-          console.warn("No data received for wellId:", wellId);
-          setData([]); // Ensure no empty chart renders
+          setData([]);
           return;
         }
-  
+
         const filteredData = result.map((item) => ({
-          date: item.date,
+          date: item.date ?? "N/A",
           value: Number(item[dataKey]),
         }));
-  
-        console.log("Filtered Chart Data:", filteredData); // ✅ Check chart data
-  
+
         setData(filteredData);
-      } catch (error) {
-        console.error("Error fetching chart data:", error);
+      } catch (err) {
+        setData([]);
+        setError("Unable to load chart data.");
+        trackClientError("chart.fetch", err, { wellId, dataKey });
       }
     };
-  
+
     fetchData();
-  }, [dataKey, wellId]); 
+  }, [dataKey, wellId]);
+
+  const hasData = data.some((point) => point.value > 0);
 
   return (
     <div className={styles.chart}>
       <h3>{title}</h3>
-      <ResponsiveContainer width="100%" height={150}>
-        <LineChart data={data}>
-          <XAxis dataKey="date" />
-          <YAxis />
-          <Tooltip />
-          <Line type="monotone" dataKey="value" stroke="#8884d8" strokeWidth={2} />
-        </LineChart>
-      </ResponsiveContainer>
+      {error && <p>{error}</p>}
+      {!error && !hasData && <p>No chart data available.</p>}
+      {!error && hasData && (
+        <ResponsiveContainer width="100%" height={150}>
+          <LineChart data={data}>
+            <XAxis dataKey="date" />
+            <YAxis />
+            <Tooltip />
+            <Line type="monotone" dataKey="value" stroke="#3b82f6" strokeWidth={2} />
+          </LineChart>
+        </ResponsiveContainer>
+      )}
     </div>
   );
 };

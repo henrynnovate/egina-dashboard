@@ -1,36 +1,57 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Egina Wells Dashboard
 
-## Getting Started
+A Next.js dashboard for monitoring well performance across three operational views:
 
-First, run the development server:
+- Production KPI View
+- Well Health View
+- Well Integrity View
+
+## Highlights
+
+- Shared dashboard UI component to avoid duplicated page logic
+- Typed CSV data access layer with server-side in-memory caching
+- Keyboard-accessible well cards and modal dialog behavior
+- Loading, empty, and error states with retry actions
+- Search/filter by well ID and in-page metric help definitions
+- Baseline telemetry helpers for analytics and error tracking
+
+## Run Locally
 
 ```bash
-npm
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Quality Commands
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run lint
+npx tsc --noEmit
+npm run build
+npm run test:e2e
+```
 
-## Learn More
+## API Endpoints
 
-To learn more about Next.js, take a look at the following resources:
+- `GET /api/wells`
+  - Returns summarized well cards and color-coded status fields
+- `GET /api/well-metrics?wellId=<id>`
+  - Returns detailed metrics for a selected well
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Both endpoints use cache headers and read through a shared data access layer in `lib/well-data.ts`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Project Structure
 
-## Deploy on Vercel
+- `app/`: routes and API handlers
+- `components/`: reusable UI building blocks
+- `lib/`: constants, telemetry, data access helpers
+- `tests/e2e/`: Playwright end-to-end tests
+- `.github/workflows/ci.yml`: CI checks for lint, typecheck, build, and e2e tests
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Notes
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Source data is currently CSV (`data.csv`).
+- Database libraries exist in dependencies but are not yet used by runtime routes.
+- Telemetry in `lib/telemetry.ts` is a lightweight baseline and can be connected to GA/Sentry providers.

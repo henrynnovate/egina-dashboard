@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   PieChart,
   Pie,
@@ -10,7 +10,7 @@ import {
   RadialBarChart,
   RadialBar,
 } from "recharts";
-import { FaTint, FaOilCan, FaFire, FaCubes, FaTachometerAlt } from "react-icons/fa";
+import { trackClientError, trackEvent } from "@/lib/telemetry";
 import styles from "./WellOverlay.module.css";
 
 interface WellOverlayProps {
@@ -32,39 +32,56 @@ const WellOverlay: React.FC<WellOverlayProps> = ({ wellId, onClose }) => {
   const [wellData, setWellData] = useState<WellMetrics | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  const fetchData = useCallback(async () => {
+    if (wellId === null) {
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      const response = await fetch(`/api/well-metrics?wellId=${wellId}`);
+      if (!response.ok) {
+        throw new Error("Failed to fetch well data");
+      }
+
+      const data: WellMetrics[] = await response.json();
+      if (data.length > 0) {
+        setWellData(data[0]);
+      } else {
+        setWellData(null);
+        setError("No data found for this well.");
+      }
+    } catch (err) {
+      setWellData(null);
+      setError("We could not load this well. Please retry.");
+      trackClientError("well-overlay.fetch", err, { wellId });
+    } finally {
+      setLoading(false);
+    }
+  }, [wellId]);
 
   useEffect(() => {
-    if (wellId === null) return;
+    fetchData();
+  }, [fetchData]);
 
-    const fetchData = async () => {
-      setLoading(true);
-      setError(null);
+  useEffect(() => {
+    closeButtonRef.current?.focus();
+  }, []);
 
-      try {
-        console.log("Fetching data...");
-        const response = await fetch(`/api/well-metrics?wellId=${wellId}`);
-        if (!response.ok) throw new Error("Failed to fetch well data");
-
-        const data = await response.json();
-        console.log("Response:", data);
-
-        if (data.length > 0) {
-          setWellData(data[0]);
-        } else {
-          setError("No data found for this well.");
-          setWellData(null);
-        }
-      } catch (err) {
-        setError("Error fetching well data.");
-        console.error(err);
-      } finally {
-        console.log("Setting loading to false");
-        setLoading(false);
+  useEffect(() => {
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onClose();
       }
     };
 
-    fetchData();
-  }, [wellId]);
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [onClose]);
 
   const oil = wellData?.oil_production ?? 0;
   const gas = wellData?.gas_production ?? 0;
@@ -77,41 +94,69 @@ const WellOverlay: React.FC<WellOverlayProps> = ({ wellId, onClose }) => {
   ];
 
   return (
-    <div className={styles.overlay}>
-      <div className={styles.card}>
-        {/* ✅ Close Button Fix */}
-        <button className={styles.closeButton} onClick={onClose}>✕</button>
+    <div
+      className={styles.overlay}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+          trackEvent("well_overlay_closed", { reason: "backdrop" });
+        }
+      }}
+    >
+      <div
+        className={styles.card}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="well-overlay-title"
+      >
+        <button
+          ref={closeButtonRef}
+          type="button"
+          className={styles.closeButton}
+          onClick={() => {
+            onClose();
+            trackEvent("well_overlay_closed", { reason: "close-button" });
+          }}
+          aria-label="Close well details"
+        >
+          ✕
+        </button>
 
-        {/* ✅ Well ID Fix */}
-        <h2 className={styles.title}>
+        <h2 id="well-overlay-title" className={styles.title}>
           Well {wellId ? `W${String(wellId).padStart(3, "0")}` : "Unknown"}
         </h2>
 
-        {/* ✅ LOADING SCREEN FIX */}
         {loading && (
           <div className={styles.loadingOverlay}>
-            <p>Loading...</p>
+            <div className={styles.spinner} aria-hidden="true" />
+            <p>Loading well details...</p>
           </div>
         )}
 
-        {/* ✅ ERROR HANDLING */}
-        {error && <div className={styles.errorMessage}>{error}</div>}
+        {error && (
+          <div className={styles.errorMessage} role="alert">
+            <p>{error}</p>
+            <button type="button" className={styles.retryButton} onClick={fetchData}>
+              Retry
+            </button>
+          </div>
+        )}
 
-        {/* ✅ KPI Section - Only Render if Data Exists */}
         {!loading && wellData && (
           <>
             <div className={styles.kpiContainer}>
               {[
-                ["Liquid Production", wellData.liquid_production, "bbl/d", <FaTint color="#007bff" />],
-                ["Oil Production", wellData.oil_production, "bbl/d", <FaOilCan color="#2ca02c" />],
-                ["Gas Production", wellData.gas_production, "scf/d", <FaFire color="#ff7f0e" />],
-                ["Gas-Oil Ratio", wellData.gas_to_oil_ratio, "", <FaTachometerAlt color="#d62728" />],
-                ["Sand Production", wellData.sand_production, "lb/d", <FaCubes color="#6c757d" />],
-                ["Jumper Pressure", wellData.jumper_pressure, "psi", <FaTachometerAlt color="#007bff" />],
+                ["Liquid Production", wellData.liquid_production, "bbl/d", "#007bff"],
+                ["Oil Production", wellData.oil_production, "bbl/d", "#2ca02c"],
+                ["Gas Production", wellData.gas_production, "scf/d", "#ff7f0e"],
+                ["Gas-Oil Ratio", wellData.gas_to_oil_ratio, "", "#d62728"],
+                ["Sand Production", wellData.sand_production, "lb/d", "#6c757d"],
+                ["Jumper Pressure", wellData.jumper_pressure, "psi", "#007bff"],
               ].map(([label, value, unit, icon], index) => (
                 <div key={index} className={styles.kpiItem}>
                   <span className={styles.kpiLabel}>
-                    {icon} {label}
+                    <span className={styles.kpiDot} style={{ backgroundColor: icon as string }} />
+                    {label}
                   </span>
                   <span className={styles.kpiValue}>
                     {value} {unit}
@@ -120,7 +165,6 @@ const WellOverlay: React.FC<WellOverlayProps> = ({ wellId, onClose }) => {
               ))}
             </div>
 
-            {/* Charts Section */}
             <div className={styles.chartsContainer}>
               <div className={styles.chartBox}>
                 <h4>Production Breakdown</h4>
@@ -144,7 +188,11 @@ const WellOverlay: React.FC<WellOverlayProps> = ({ wellId, onClose }) => {
                 <h4>Gas-to-Oil Ratio</h4>
                 {wellData.gas_to_oil_ratio > 0 ? (
                   <ResponsiveContainer width="100%" height={200}>
-                    <RadialBarChart innerRadius="40%" outerRadius="90%" data={[{ name: "GOR", value: wellData.gas_to_oil_ratio }]}>
+                    <RadialBarChart
+                      innerRadius="40%"
+                      outerRadius="90%"
+                      data={[{ name: "GOR", value: wellData.gas_to_oil_ratio }]}
+                    >
                       <RadialBar dataKey="value" fill="#d62728" />
                       <Tooltip />
                     </RadialBarChart>

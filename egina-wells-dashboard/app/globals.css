@@ -3,10 +3,6 @@
 @tailwind components;
 @tailwind utilities;
 
-* {
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-}
-
 @layer base {
   :root {
     --background: 0 0% 100%;
@@ -55,18 +51,15 @@
 }
 
 @layer base {
-  * {
-    border: 1px solid hsl(var(--border));
-  }
   body {
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
+    font-family: var(--font-roboto-sans), "Segoe UI", sans-serif;
   }
 }
-
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400&display=swap');
 
 body {
   margin: 0;
   line-height: normal;
+  overflow: hidden;
 }
