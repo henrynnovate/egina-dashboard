@@ -54,7 +54,7 @@
   body {
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
-    font-family: var(--font-roboto-sans), "Segoe UI", sans-serif;
+    font-family: var(--font-plus-jakarta-sans), "Trebuchet MS", sans-serif;
   }
 }
 

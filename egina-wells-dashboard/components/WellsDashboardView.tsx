@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import ArrowIcon from "@/components/ArrowIcon";
 import ArrowIconLeft from "@/components/ArrowIconLeft";
+import NotesFromHenry from "@/components/NotesFromHenry";
 import { STATUS_COLORS } from "@/lib/constants";
 import { trackClientError, trackEvent } from "@/lib/telemetry";
 import type { WellSummary } from "@/lib/well-summary";
@@ -82,6 +83,7 @@ const WellsDashboardView: React.FC<WellsDashboardViewProps> = ({
   const [error, setError] = useState<string | null>(initialError ?? null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isNavigating, setIsNavigating] = useState(false);
+  const [showIntroDialog, setShowIntroDialog] = useState(true);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -134,12 +136,17 @@ const WellsDashboardView: React.FC<WellsDashboardViewProps> = ({
 
   return (
     <div className={styles.container}>
-      <header className={styles.header}>
+      <NotesFromHenry
+        isVisible={showIntroDialog}
+        onDismiss={() => setShowIntroDialog(false)}
+      />
+
+      <header className={`${styles.header} ${showIntroDialog ? styles.blurred : ""}`}>
         <h1 className={styles.heading}>{title}</h1>
         <p className={styles.subtitle}>Select a well card to view deeper performance context.</p>
       </header>
 
-      <div className={styles.contentArea}>
+  <div className={`${styles.contentArea} ${showIntroDialog ? styles.blurred : ""}`}>
         <section className={styles.legend} aria-label="Metric legend and definitions">
           <span className={styles.legendItem}>
             <span className={styles.legendDot} style={{ backgroundColor: STATUS_COLORS.good }} />

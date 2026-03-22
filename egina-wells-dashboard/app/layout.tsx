@@ -1,19 +1,17 @@
 import type { Metadata } from "next";
-import { Roboto, Roboto_Mono } from "next/font/google"; // Replace Geist with Roboto
+import { Plus_Jakarta_Sans, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 
-// Define Roboto for sans-serif (replacing Geist)
-const robotoSans = Roboto({
-  variable: "--font-roboto-sans", // Custom CSS variable (optional)
+const plusJakartaSans = Plus_Jakarta_Sans({
+  variable: "--font-plus-jakarta-sans",
   subsets: ["latin"],
-  weight: ["400", "700"], // Add weights you need (e.g., regular and bold)
+  weight: ["400", "500", "600", "700", "800"],
 });
 
-// Define Roboto Mono for monospace (replacing Geist_Mono)
-const robotoMono = Roboto_Mono({
-  variable: "--font-roboto-mono", // Custom CSS variable (optional)
+const ibmPlexMono = IBM_Plex_Mono({
+  variable: "--font-ibm-plex-mono",
   subsets: ["latin"],
-  weight: ["400"], // Monospace typically uses fewer weights
+  weight: ["400", "500", "600"],
 });
 
 export const metadata: Metadata = {
@@ -28,9 +26,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body
-        className={`${robotoSans.variable} ${robotoMono.variable} antialiased`}
-      >
+      <body className={`${plusJakartaSans.variable} ${ibmPlexMono.variable} antialiased`}>
         {children}
       </body>
     </html>
