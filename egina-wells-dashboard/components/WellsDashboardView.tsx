@@ -8,6 +8,7 @@ import ArrowIconLeft from "@/components/ArrowIconLeft";
 import NotesFromHenry from "@/components/NotesFromHenry";
 import { STATUS_COLORS } from "@/lib/constants";
 import { trackClientError, trackEvent } from "@/lib/telemetry";
+import { useLiveDemo } from "@/lib/useLiveDemo";
 import type { WellSummary } from "@/lib/well-summary";
 import styles from "./WellsDashboardView.module.css";
 
@@ -77,13 +78,37 @@ const WellsDashboardView: React.FC<WellsDashboardViewProps> = ({
   nextHref,
 }) => {
   const router = useRouter();
+  const [showIntroDialog, setShowIntroDialog] = useState(false);
   const [wells, setWells] = useState<WellSummary[]>(initialWells ?? []);
   const [selectedWell, setSelectedWell] = useState<number | null>(null);
   const [loading, setLoading] = useState(!initialWells && !initialError);
   const [error, setError] = useState<string | null>(initialError ?? null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isNavigating, setIsNavigating] = useState(false);
-  const [showIntroDialog, setShowIntroDialog] = useState(true);
+  const [demoEnabled, setDemoEnabled] = useState(false);
+
+  // Restore demo state from localStorage on mount
+  useEffect(() => {
+    const stored = window.localStorage.getItem("demo-mode-enabled");
+    if (stored === "true") {
+      setDemoEnabled(true);
+    }
+  }, []);
+
+  // Sync demo state to localStorage whenever it changes
+  useEffect(() => {
+    window.localStorage.setItem("demo-mode-enabled", String(demoEnabled));
+  }, [demoEnabled]);
+
+  // Simulate live well data updates when demo mode is enabled
+  useLiveDemo(wells, demoEnabled, setWells);
+
+  useEffect(() => {
+    const introSeen = window.sessionStorage.getItem("henry-intro-seen") === "1";
+    if (!introSeen) {
+      setShowIntroDialog(true);
+    }
+  }, []);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -118,6 +143,34 @@ const WellsDashboardView: React.FC<WellsDashboardViewProps> = ({
 
   const visibleWells = useMemo(() => wells, [wells]);
 
+  const statusSummary = useMemo(() => {
+    const summary = { good: 0, warning: 0, critical: 0 };
+
+    visibleWells.forEach((well) => {
+      let severity: "good" | "warning" | "critical" = "good";
+
+      metrics.forEach((metric) => {
+        const color = well[metric.key];
+        if (typeof color !== "string") {
+          return;
+        }
+
+        if (color === STATUS_COLORS.critical) {
+          severity = "critical";
+          return;
+        }
+
+        if (severity !== "critical" && color === STATUS_COLORS.warning) {
+          severity = "warning";
+        }
+      });
+
+      summary[severity] += 1;
+    });
+
+    return summary;
+  }, [metrics, visibleWells]);
+
   const navigateWithToast = useCallback(
     (href: string, label: string) => {
       if (isNavigating) return;
@@ -138,15 +191,51 @@ const WellsDashboardView: React.FC<WellsDashboardViewProps> = ({
     <div className={styles.container}>
       <NotesFromHenry
         isVisible={showIntroDialog}
-        onDismiss={() => setShowIntroDialog(false)}
+        onDismiss={() => {
+          window.sessionStorage.setItem("henry-intro-seen", "1");
+          setShowIntroDialog(false);
+        }}
       />
 
-      <header className={`${styles.header} ${showIntroDialog ? styles.blurred : ""}`}>
-        <h1 className={styles.heading}>{title}</h1>
-        <p className={styles.subtitle}>Select a well card to view deeper performance context.</p>
+      <header className={`${styles.header} ${showIntroDialog ? styles.blurred : ""} ${demoEnabled ? styles.demoMode : ""}`}>
+        <div className={styles.headerTop}>
+          <div>
+            <p className={styles.kicker}>Operational Decision Support</p>
+            <h1 className={styles.heading}>{title}</h1>
+          </div>
+          <button
+            type="button"
+            className={`${styles.demoToggle} ${demoEnabled ? styles.demoActive : ""}`}
+            onClick={() => {
+              setDemoEnabled(!demoEnabled);
+              trackEvent("demo_toggled", { view: title, enabled: !demoEnabled });
+            }}
+            aria-pressed={demoEnabled}
+            title={demoEnabled ? "Disable live demo mode" : "Enable live demo mode"}
+          >
+            {demoEnabled ? (
+              <>
+                <span className={styles.demoPulse} aria-hidden="true" />
+                LIVE DEMO
+              </>
+            ) : (
+              "Enable Demo"
+            )}
+          </button>
+        </div>
+        <p className={styles.subtitle}>
+          Monitor performance health in one place and open any well card for deeper production context.
+        </p>
       </header>
 
-  <div className={`${styles.contentArea} ${showIntroDialog ? styles.blurred : ""}`}>
+      <div className={`${styles.contentArea} ${showIntroDialog ? styles.blurred : ""}`}>
+        <section className={styles.summaryRail} aria-label="Well status summary">
+          <span className={styles.summaryPill}>{`Wells: ${visibleWells.length}`}</span>
+          <span className={styles.summaryPillGood}>{`Good: ${statusSummary.good}`}</span>
+          <span className={styles.summaryPillWarning}>{`Warning: ${statusSummary.warning}`}</span>
+          <span className={styles.summaryPillCritical}>{`Critical: ${statusSummary.critical}`}</span>
+        </section>
+
         <section className={styles.legend} aria-label="Metric legend and definitions">
           <span className={styles.legendItem}>
             <span className={styles.legendDot} style={{ backgroundColor: STATUS_COLORS.good }} />
@@ -223,6 +312,7 @@ const WellsDashboardView: React.FC<WellsDashboardViewProps> = ({
           type="button"
           className={styles.floatingButtonLeft}
           aria-label="Go to previous view"
+          title="Previous view"
           onClick={() => navigateWithToast(prevHref, "previous view")}
           disabled={isNavigating}
         >
@@ -235,6 +325,7 @@ const WellsDashboardView: React.FC<WellsDashboardViewProps> = ({
           type="button"
           className={styles.floatingButton}
           aria-label="Go to next view"
+          title="Next view"
           onClick={() => navigateWithToast(nextHref, "next view")}
           disabled={isNavigating}
         >

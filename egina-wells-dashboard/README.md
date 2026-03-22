@@ -1,30 +1,48 @@
 # Egina Wells Dashboard
 
-A Next.js dashboard for monitoring well performance across three operational views:
+Egina Wells Dashboard is a Next.js application for monitoring oil well performance across three operational views:
 
 - Production KPI View
 - Well Health View
 - Well Integrity View
 
-## Highlights
+It is built for clear, fast operational decisions with responsive cards, rich well overlays, and a demo mode for public showcases.
 
-- Shared dashboard UI component to avoid duplicated page logic
-- Typed CSV data access layer with server-side in-memory caching
-- Keyboard-accessible well cards and modal dialog behavior
-- Loading, empty, and error states with retry actions
-- Search/filter by well ID and in-page metric help definitions
-- Baseline telemetry helpers for analytics and error tracking
+## Features
 
-## Run Locally
+- Shared dashboard component used across all three views
+- CSV-backed data layer with in-memory server caching
+- Color-coded KPI state (Good / Warning / Critical)
+- Detailed well overlay with chart visuals and formatted metrics
+- One-time session onboarding guide (Notes from Henry)
+- Live Demo mode to simulate real-time well fluctuations
+- Responsive layout for desktop, tablet, and mobile
+
+## Tech Stack
+
+- Next.js 15
+- React 18 + TypeScript
+- CSS Modules
+- Recharts
+- Playwright (e2e)
+
+## Local Development
+
+Install dependencies:
 
 ```bash
 npm install
+```
+
+Start development server:
+
+```bash
 npm run dev
 ```
 
 Open http://localhost:3000.
 
-## Quality Commands
+## Quality Checks
 
 ```bash
 npm run lint
@@ -33,25 +51,51 @@ npm run build
 npm run test:e2e
 ```
 
+## Live Demo Mode
+
+Use the `Enable Demo` button in the dashboard header to simulate live field updates.
+
+- Metrics fluctuate every few seconds using realistic variance bands
+- KPI colors recalculate on each update
+- Demo mode state persists across view switches
+
+This mode is ideal for public demos when no real-time data stream is connected.
+
 ## API Endpoints
 
 - `GET /api/wells`
-  - Returns summarized well cards and color-coded status fields
+  - Returns summarized wells with KPI values and status colors
 - `GET /api/well-metrics?wellId=<id>`
-  - Returns detailed metrics for a selected well
+  - Returns full metrics for a selected well
 
-Both endpoints use cache headers and read through a shared data access layer in `lib/well-data.ts`.
+Both endpoints read from the shared CSV data layer and include cache headers.
+
+## Data Source
+
+- Runtime data source: `data.csv` in project root
+- No database is required for deployment
+
+## Deploy (Recommended: Vercel)
+
+1. Push this project to GitHub.
+2. Sign in to Vercel with GitHub.
+3. Import the repository as a new Vercel project.
+4. Deploy with default Next.js settings.
+
+No environment variables are required for the current CSV-based setup.
+
+After deploy, Vercel gives you a public URL like:
+
+`https://your-project-name.vercel.app`
 
 ## Project Structure
 
-- `app/`: routes and API handlers
-- `components/`: reusable UI building blocks
-- `lib/`: constants, telemetry, data access helpers
-- `tests/e2e/`: Playwright end-to-end tests
-- `.github/workflows/ci.yml`: CI checks for lint, typecheck, build, and e2e tests
+- `app/` - routes and API handlers
+- `components/` - reusable UI building blocks
+- `lib/` - constants, telemetry, and data helpers
+- `tests/e2e/` - Playwright end-to-end tests
 
 ## Notes
 
-- Source data is currently CSV (`data.csv`).
-- Database libraries exist in dependencies but are not yet used by runtime routes.
-- Telemetry in `lib/telemetry.ts` is a lightweight baseline and can be connected to GA/Sentry providers.
+- Database packages may exist in dependencies, but current runtime is CSV-driven.
+- Telemetry helpers are lightweight and can be connected to providers like Sentry or GA.

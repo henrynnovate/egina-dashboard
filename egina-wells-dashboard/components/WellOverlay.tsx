@@ -28,6 +28,14 @@ interface WellMetrics {
   jumper_pressure: number;
 }
 
+const formatMetric = (value: number, unit: string) => {
+  const formatted = new Intl.NumberFormat("en-US", {
+    maximumFractionDigits: 1,
+  }).format(value);
+
+  return unit ? `${formatted} ${unit}` : formatted;
+};
+
 const WellOverlay: React.FC<WellOverlayProps> = ({ wellId, onClose }) => {
   const [wellData, setWellData] = useState<WellMetrics | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -125,6 +133,9 @@ const WellOverlay: React.FC<WellOverlayProps> = ({ wellId, onClose }) => {
         <h2 id="well-overlay-title" className={styles.title}>
           Well {wellId ? `W${String(wellId).padStart(3, "0")}` : "Unknown"}
         </h2>
+        <p className={styles.subtitle}>
+          Performance snapshot for production quality, flow balance, and pressure behavior.
+        </p>
 
         {loading && (
           <div className={styles.loadingOverlay}>
@@ -158,16 +169,14 @@ const WellOverlay: React.FC<WellOverlayProps> = ({ wellId, onClose }) => {
                     <span className={styles.kpiDot} style={{ backgroundColor: icon as string }} />
                     {label}
                   </span>
-                  <span className={styles.kpiValue}>
-                    {value} {unit}
-                  </span>
+                  <span className={styles.kpiValue}>{formatMetric(Number(value), String(unit))}</span>
                 </div>
               ))}
             </div>
 
             <div className={styles.chartsContainer}>
               <div className={styles.chartBox}>
-                <h4>Production Breakdown</h4>
+                <h4>Fluid Composition</h4>
                 {pieData.some((d) => d.value > 0) ? (
                   <ResponsiveContainer width="100%" height={200}>
                     <PieChart>
@@ -180,12 +189,12 @@ const WellOverlay: React.FC<WellOverlayProps> = ({ wellId, onClose }) => {
                     </PieChart>
                   </ResponsiveContainer>
                 ) : (
-                  <p>No production data available.</p>
+                  <p className={styles.chartEmpty}>No production composition data available.</p>
                 )}
               </div>
 
               <div className={styles.chartBox}>
-                <h4>Gas-to-Oil Ratio</h4>
+                <h4>Gas-to-Oil Ratio Trend Marker</h4>
                 {wellData.gas_to_oil_ratio > 0 ? (
                   <ResponsiveContainer width="100%" height={200}>
                     <RadialBarChart
@@ -198,7 +207,7 @@ const WellOverlay: React.FC<WellOverlayProps> = ({ wellId, onClose }) => {
                     </RadialBarChart>
                   </ResponsiveContainer>
                 ) : (
-                  <p>No GOR data available.</p>
+                  <p className={styles.chartEmpty}>No gas-to-oil ratio data available.</p>
                 )}
               </div>
             </div>
