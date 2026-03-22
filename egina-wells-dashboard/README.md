@@ -99,3 +99,4 @@ After deploy, Vercel gives you a public URL like:
 
 - Database packages may exist in dependencies, but current runtime is CSV-driven.
 - Telemetry helpers are lightweight and can be connected to providers like Sentry or GA.
+# wells-dashboard
